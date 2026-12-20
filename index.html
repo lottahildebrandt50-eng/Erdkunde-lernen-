@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Terra" />
+  <title>Terra – Erdkunde</title>
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%238FA893'/%3E%3Ccircle cx='90' cy='90' r='52' fill='%23FAF7F2'/%3E%3Cpath d='M65 65 Q85 55 105 70 T120 105 Q95 125 70 110 T65 65Z' fill='%236B8E73'/%3E%3C/svg%3E" />
+  <link href="https://googleapis.com" rel="stylesheet">
+  <script src="https://d3js.org"></script>
+  <script src="https://unpkg.com"></script>
+  <style>
+    :root {
+      --bg-cream: #FAF7F2;
+      --card-white: #FFFFFF;
+      --sage-light: #E8EFE9;
+      --sage-main: #8FA893;
+      --sage-soft: #B5C9B8;
+      --green-deep: #527359;
+      --text-dark: #2C382E;
+      --text-muted: #6E7D71;
+      --error-soft: #E5989B;
+      --shadow: 0 10px 30px rgba(82, 115, 89, 0.08);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { margin: 0; background: var(--bg-cream); color: var(--text-dark); padding-bottom: 90px; overflow-x: hidden; }
+    header {
+      position: sticky; top: 0; z-index: 50; background: rgba(250, 247, 242, 0.92);
+      backdrop-filter: blur(12px); padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--sage-light);
+    }
+    .logo { font-weight: 700; font-size: 1.25rem; color: var(--green-deep); }
+    .timer-pill {
+      background: var(--sage-light); padding: 6px 14px; border-radius: 20px; font-size: 0.85rem;
+      font-weight: 600; color: var(--green-deep);
+    }
+    .timer-pill.done { background: var(--green-deep); color: white; }
+    main { max-width: 540px; margin: 0 auto; padding: 16px; }
+    .hidden { display: none !important; }
+    .card {
+      background: var(--card-white); border-radius: 24px; padding: 20px;
+      box-shadow: var(--shadow); margin-bottom: 16px; border: 1px solid rgba(143,168,147,0.15);
+    }
+    h2 { margin: 0 0 8px 0; font-size: 1.3rem; }
+    p.sub { margin: 0 0 16px 0; color: var(--text-muted); font-size: 0.92rem; line-height: 1.4; }
+    .btn {
+      background: var(--green-deep); color: white; border: none; border-radius: 16px;
+      padding: 14px 20px; font-size: 0.95rem; font-weight: 600; width: 100%; cursor: pointer;
+    }
+    .btn-outline { background: transparent; border: 1.5px solid var(--sage-soft); color: var(--green-deep); border-radius: 12px; padding: 8px 14px; font-weight: 600; }
+    #globe-wrap { display: flex; justify-content: center; margin: 8px 0; }
+    canvas#globe { width: 280px; height: 280px; touch-action: none; }
+    .continent-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .cont-chip {
+      background: var(--card-white); border: 1.5px solid var(--sage-light); border-radius: 16px;
+      padding: 12px; text-align: center; font-weight: 600; font-size: 0.9rem; cursor: pointer;
+    }
+    .cont-chip.mix { grid-column: span 2; background: var(--sage-light); color: var(--green-deep); }
+    .pill-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
+    .pill {
+      padding: 8px 14px; border-radius: 14px; background: var(--card-white); border: 1px solid var(--sage-soft);
+      font-size: 0.85rem; font-weight: 600; color: var(--text-muted); white-space: nowrap; cursor: pointer;
+    }
+    .pill.active { background: var(--green-deep); color: white; border-color: var(--green-deep); }
+    .country-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .country-card {
+      background: var(--card-white); border-radius: 20px; padding: 16px; box-shadow: var(--shadow);
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer;
+      border: 1.5px solid transparent;
+    }
+    .country-card.revealed { border-color: var(--sage-main); }
+    .visual-box { display: flex; align-items: center; gap: 12px; }
+    .flag-img { width: 58px; height: 40px; object-fit: cover; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .info-box { text-align: right; flex: 1; }
+    .c-name { font-weight: 700; font-size: 1rem; }
+    .c-cap { font-size: 0.88rem; color: var(--green-deep); font-weight: 500; margin-top: 2px; }
+    .blur-text { filter: blur(6px); background: var(--sage-light); border-radius: 8px; user-select: none; }
+    .quiz-prompt { text-align: center; padding: 16px 0; }
+    .quiz-prompt img { width: 130px; height: 88px; object-fit: cover; border-radius: 14px; box-shadow: var(--shadow); }
+    .options-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+    .opt-btn {
+      background: var(--bg-cream); border: 1.5px solid var(--sage-soft); border-radius: 16px;
+      padding: 14px; font-size: 0.95rem; font-weight: 600; color: var(--text-dark); cursor: pointer; text-align: left;
+    }
+    .opt-btn.correct { background: #D8E8DC; border-color: var(--green-deep); color: var(--green-deep); }
+    .opt-btn.wrong { background: #F8E1E2; border-color: var(--error-soft); color: #9E474B; }
+    input.type-input {
+      width: 100%; padding: 14px 16px; border-radius: 16px; border: 1.5px solid var(--sage-main);
+      font-size: 1rem; background: var(--bg-cream); outline: none; margin-bottom: 10px;
+    }
+    .path-container { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 10px 0; }
+    .path-node {
+      width: 72px; height: 72px; border-radius: 50%; background: var(--sage-light);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 1.6rem; box-shadow: var(--shadow); border: 3px solid var(--card-white);
+    }
+    .path-node.completed { background: var(--green-deep); color: white; }
+    .path-node:nth-child(even) { transform: translateX(36px); }
+    .path-node:nth-child(odd) { transform: translateX(-36px); }
+    .path-label { font-size: 0.72rem; font-weight: 700; margin-top: 4px; color: var(--text-muted); }
+    .path-node.completed .path-label { color: white; }
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255,255,255,0.95);
+      backdrop-filter: blur(12px); border-top: 1px solid var(--sage-light);
+      display: flex; justify-content: space-around; padding: 10px 0 22px 0; z-index: 60;
+    }
+    .nav-item {
+      background: none; border: none; color: var(--text-muted); font-size: 0.78rem; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
+    }
+    .nav-item.active { color: var(--green-deep); }
+    .nav-icon { font-size: 1.3rem; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="logo">🌿 Terra</div>
+  <div class="timer-pill" id="timer-display">⏱️ 00:00 / 05:00</div>
+</header>
+<main>
+  <section id="view-globe">
+    <div class="card">
+      <h2>Welt entdecken</h2>
+      <p class="sub">Drehe den Globus oder wähle einen Kontinent aus.</p>
+      <div id="globe-wrap"><canvas id="globe" width="560" height="560"></canvas></div>
+      <div class="continent-grid">
+        <div class="cont-chip" onclick="selectContinent('Europe')">🇪🇺 Europa</div>
+        <div class="cont-chip" onclick="selectContinent('Asia')">🌏 Asien</div>
+        <div class="cont-chip" onclick="selectContinent('Africa')">🌍 Afrika</div>
+        <div class="cont-chip" onclick="selectContinent('Americas')">🌎 Amerika</div>
+        <div class="cont-chip" onclick="selectContinent('Oceania')">🏝️ Ozeanien</div>
+        <div class="cont-chip" onclick="selectContinent('All')">🌐 Alle Länder</div>
+        <div class="cont-chip mix" onclick="startWorldMix()">✨ Alles durchmischt wiederholen</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-learn" class="hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <button class="btn-outline" onclick="switchTab('globe')">← Globus</button>
+      <h2 id="current-continent-title" style="margin:0;">Europa</h2>
+      <span id="country-count" style="font-size:0.85rem; color:var(--text-muted); font-weight:600;">0 Länder</span>
+    </div>
+    <div class="pill-row">
+      <div class="pill active" id="mode-1" onclick="setMode(1)">1. Alles sehen</div>
+      <div class="pill" id="mode-2" onclick="setMode(2)">2. Antippen & Aufdecken</div>
+      <div class="pill" id="mode-3" onclick="setMode(3)">3. Aktives Quiz</div>
+    </div>
+    <div class="pill-row">
+      <div class="pill active" id="topic-all" onclick="setTopic('all')">Alles gemeinsam</div>
+      <div class="pill" id="topic-flag" onclick="setTopic('flag')">Nur Flaggen</div>
+      <div class="pill" id="topic-capital" onclick="setTopic('capital')">Nur Hauptstädte</div>
+      <div class="pill" id="topic-outline" onclick="setTopic('outline')">Nur Umrisse</div>
+    </div>
+    <div id="study-list-container">
+      <p class="sub" id="mode-hint">Alle Lösungen sind sichtbar.</p>
+      <div class="country-grid" id="country-list"></div>
+    </div>
+    <div id="quiz-container" class="card hidden">
+      <div class="pill-row" style="justify-content:center;">
+        <div class="pill active" id="qtype-mc" onclick="setQuizType('mc')">Multiple Choice</div>
+        <div class="pill" id="qtype-type" onclick="setQuizType('type')">Selbst schreiben</div>
+      </div>
+      <div id="quiz-stage"></div>
+    </div>
+  </section>
+
